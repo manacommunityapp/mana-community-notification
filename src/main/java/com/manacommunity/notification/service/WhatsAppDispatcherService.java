@@ -13,4 +13,9 @@ public class WhatsAppDispatcherService {
         log.info("[WhatsApp Dispatch] Dispatched template '{}' to {} with vars {}", templateName, phoneNumber, variables);
         return true;
     }
+
+    public boolean sendWhatsApp(String phoneNumber, String message) {
+        log.info("[WhatsApp Dispatch] Dispatched message to {}: {}", phoneNumber, message);
+        return true;
+    }
 }

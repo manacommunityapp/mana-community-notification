@@ -131,6 +131,13 @@
             <version>${springdoc.version}</version>
         </dependency>
 
+        <!-- Shared Common Library -->
+        <dependency>
+            <groupId>com.manacommunity</groupId>
+            <artifactId>community-common</artifactId>
+            <version>1.0.0-SNAPSHOT</version>
+        </dependency>
+
         <!-- Lombok -->
         <dependency>
             <groupId>org.projectlombok</groupId>

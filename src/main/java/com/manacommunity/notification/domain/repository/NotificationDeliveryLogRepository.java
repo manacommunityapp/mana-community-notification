@@ -21,5 +21,7 @@ public interface NotificationDeliveryLogRepository extends JpaRepository<Notific
     Page<NotificationDeliveryLog> findByCommunityIdAndStatusOrderByCreatedAtDesc(
             Long communityId, DeliveryStatus status, Pageable pageable);
 
+    java.util.Optional<NotificationDeliveryLog> findByProviderMessageId(String providerMessageId);
+
     int deleteByCreatedAtBefore(Instant cutoff);
 }

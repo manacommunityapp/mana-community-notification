@@ -1,14 +1,8 @@
 package com.manacommunity.notification.controller;
 
-import com.manacommunity.notification.domain.entity.DomainEventLog;
-import com.manacommunity.notification.domain.entity.Notification.NotificationCategory;
-import com.manacommunity.notification.domain.entity.Notification.NotificationType;
-import com.manacommunity.notification.domain.repository.DomainEventLogRepository;
+import com.manacommunity.common.event.DomainEventMessage;
 import com.manacommunity.notification.dto.DomainEventIngestRequest;
-import com.manacommunity.notification.dto.SendNotificationRequest;
-import com.manacommunity.notification.service.NotificationService;
-import com.manacommunity.notification.service.SmsDispatcherService;
-import com.manacommunity.notification.service.WhatsAppDispatcherService;
+import com.manacommunity.notification.service.NotificationOrchestratorService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -17,7 +11,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.Collections;
 import java.util.Map;
 
 @Tag(name = "Domain Event Ingestion", description = "Centralized Event Intake from Business Services")
@@ -27,58 +20,21 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class DomainEventIngestionController {
 
-    private final DomainEventLogRepository eventLogRepository;
-    private final NotificationService notificationService;
-    private final SmsDispatcherService smsDispatcher;
-    private final WhatsAppDispatcherService whatsAppDispatcher;
+    private final NotificationOrchestratorService orchestratorService;
 
-    @Operation(summary = "Ingest domain event from business service with idempotency")
+    @Operation(summary = "Ingest domain event from business service with idempotency and preference routing")
     @PostMapping
-    public ResponseEntity<Map<String, String>> ingestEvent(@Valid @RequestBody DomainEventIngestRequest req) {
-        // Idempotency check
-        if (eventLogRepository.findByEventIdAndEventType(req.eventId(), req.eventType()).isPresent()) {
-            log.warn("Duplicate domain event ignored: {} - {}", req.eventType(), req.eventId());
-            return ResponseEntity.ok(Map.of("status", "DUPLICATE_IGNORED", "eventId", req.eventId()));
-        }
+    public ResponseEntity<Map<String, Object>> ingestEvent(@Valid @RequestBody DomainEventIngestRequest req) {
+        log.info("[Event Ingest API] Ingesting event: {} (EventId: {})", req.eventType(), req.eventId());
+        Map<String, Object> result = orchestratorService.processDomainEvent(req);
+        return ResponseEntity.ok(result);
+    }
 
-        DomainEventLog logEntry = DomainEventLog.builder()
-                .eventId(req.eventId())
-                .eventType(req.eventType())
-                .communityId(req.communityId())
-                .targetUserId(req.targetUserId())
-                .entityType(req.entityType())
-                .entityId(req.entityId())
-                .status("PROCESSED")
-                .build();
-        eventLogRepository.save(logEntry);
-
-        // Dispatch in-app, push, and email via NotificationService
-        if (req.targetUserId() != null) {
-            Long refId = null;
-            if (req.entityId() != null && req.entityId().matches("\\d+")) {
-                refId = Long.parseLong(req.entityId());
-            }
-            SendNotificationRequest notifReq = new SendNotificationRequest(
-                    req.communityId(),
-                    Collections.singletonList(req.targetUserId()),
-                    NotificationType.GENERAL,
-                    NotificationCategory.COMMUNITY,
-                    req.priority(),
-                    req.title() != null ? req.title() : req.eventType(),
-                    req.message(),
-                    null,
-                    req.actionUrl(),
-                    req.entityType(),
-                    refId,
-                    null,
-                    false,
-                    true,
-                    true
-            );
-            notificationService.dispatchNotification(notifReq);
-        }
-
-        log.info("Successfully processed domain event: {} (ID: {})", req.eventType(), req.eventId());
-        return ResponseEntity.ok(Map.of("status", "INGESTED", "eventId", req.eventId()));
+    @Operation(summary = "Ingest standard DomainEventMessage envelope from mana-community-common")
+    @PostMapping("/message")
+    public ResponseEntity<Map<String, Object>> ingestMessage(@RequestBody DomainEventMessage msg) {
+        log.info("[Event Ingest API] Ingesting common event message: {} (EventId: {})", msg.getEventType(), msg.getEventId());
+        Map<String, Object> result = orchestratorService.processDomainEvent(msg);
+        return ResponseEntity.ok(result);
     }
 }
