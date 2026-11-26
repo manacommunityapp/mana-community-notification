@@ -15,6 +15,10 @@ public class NotificationPrincipal {
         this.email = email;
     }
 
+    public Long getId() {
+        return userId;
+    }
+
     @Override
     public String toString() {
         return "NotificationPrincipal{userId=" + userId + ", communityId=" + communityId + ", email='" + email + "'}";

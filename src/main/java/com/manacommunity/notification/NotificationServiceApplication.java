@@ -7,6 +7,9 @@ import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
+import org.springframework.boot.autoconfigure.domain.EntityScan;
+import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
+
 /**
  * Mana Community Notification Service
  *
@@ -25,6 +28,16 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableAsync
 @EnableScheduling
 @ConfigurationPropertiesScan
+@EntityScan(basePackages = {
+        "com.manacommunity.notification",
+        "com.manacommunity.common.model",
+        "com.manacommunity.common.user.model"
+})
+@EnableJpaRepositories(basePackages = {
+        "com.manacommunity.notification",
+        "com.manacommunity.common.repository",
+        "com.manacommunity.common.user.repository"
+})
 public class NotificationServiceApplication {
 
     public static void main(String[] args) {
