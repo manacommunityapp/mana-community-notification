@@ -9,11 +9,17 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
+import java.util.Optional;
+
 @Service
 @RequiredArgsConstructor
 public class LoggedInUserService {
 
     private final AppUserRepository userRepository;
+
+    public Optional<AppUser> findUserById(Long userId) {
+        return userId != null ? userRepository.findById(userId) : Optional.empty();
+    }
 
     public AppUser resolve(Object principal) {
         if (principal instanceof UserPrincipal up && up.getAppUser() != null) {

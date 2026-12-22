@@ -56,7 +56,11 @@ notification:
   enabled: true
   jwt:
     secret: ${JWT_SECRET:change-me-in-production-32-chars-min}
-    issuer: ${JWT_ISSUER:mana-community-auth}
+    issuer: ${JWT_ISSUER:mana-community}
+  internal:
+    service-key: ${INTERNAL_SERVICE_KEY:}
+  webhook:
+    secret: ${WEBHOOK_SECRET:}
   mail:
     enabled: ${MAIL_ENABLED:true}
     from: ${MAIL_FROM:noreply@mana.community}

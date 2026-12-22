@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.manacommunity.notification.domain.entity.NotificationDeadLetter;
 import com.manacommunity.notification.domain.repository.NotificationDeadLetterRepository;
 import com.manacommunity.notification.dto.DomainEventIngestRequest;
+import com.manacommunity.notification.security.NotificationTenantSupport;
 import com.manacommunity.notification.service.NotificationOrchestratorService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -12,6 +13,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
@@ -21,6 +25,7 @@ import java.util.Map;
 @Slf4j
 @RestController
 @RequestMapping("/api/notifications/dlq")
+@PreAuthorize("hasAnyRole('SUPER_ADMIN','ADMIN','COMMUNITY_ADMIN')")
 @RequiredArgsConstructor
 public class DeadLetterQueueController {
 
@@ -31,31 +36,39 @@ public class DeadLetterQueueController {
     @Operation(summary = "List DLQ records by community")
     @GetMapping
     public ResponseEntity<Page<NotificationDeadLetter>> getDlqRecords(
-            @RequestParam Long communityId,
+            @RequestParam(required = false) Long communityId,
             @RequestParam(required = false) Boolean resolved,
-            Pageable pageable
-    ) {
+            Pageable pageable,
+            @AuthenticationPrincipal Object principal,
+            Authentication auth) {
+        Long resolvedCommunityId = NotificationTenantSupport.resolveCommunityId(auth, principal, communityId);
         Page<NotificationDeadLetter> page = (resolved != null)
-                ? dlqRepository.findByCommunityIdAndResolved(communityId, resolved, pageable)
-                : dlqRepository.findByCommunityId(communityId, pageable);
+                ? dlqRepository.findByCommunityIdAndResolved(resolvedCommunityId, resolved, pageable)
+                : dlqRepository.findByCommunityId(resolvedCommunityId, pageable);
         return ResponseEntity.ok(page);
     }
 
     @Operation(summary = "Count unresolved DLQ records")
     @GetMapping("/count")
-    public ResponseEntity<Map<String, Object>> countUnresolved(@RequestParam Long communityId) {
-        long count = dlqRepository.countByCommunityIdAndResolved(communityId, false);
-        return ResponseEntity.ok(Map.of("communityId", communityId, "unresolvedCount", count));
+    public ResponseEntity<Map<String, Object>> countUnresolved(
+            @RequestParam(required = false) Long communityId,
+            @AuthenticationPrincipal Object principal,
+            Authentication auth) {
+        Long resolvedCommunityId = NotificationTenantSupport.resolveCommunityId(auth, principal, communityId);
+        long count = dlqRepository.countByCommunityIdAndResolved(resolvedCommunityId, false);
+        return ResponseEntity.ok(Map.of("communityId", resolvedCommunityId, "unresolvedCount", count));
     }
 
     @Operation(summary = "Retry / replay a DLQ entry")
     @PostMapping("/{id}/retry")
     public ResponseEntity<Map<String, Object>> retryDlqEntry(
             @PathVariable Long id,
-            @RequestParam(required = false) String notes
-    ) {
+            @RequestParam(required = false) String notes,
+            @AuthenticationPrincipal Object principal,
+            Authentication auth) {
         NotificationDeadLetter dlqEntry = dlqRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("DLQ record not found: " + id));
+        NotificationTenantSupport.verifySameCommunity(auth, principal, dlqEntry.getCommunityId(), "NotificationDeadLetter");
 
         dlqEntry.setRetryCount(dlqEntry.getRetryCount() + 1);
         dlqEntry.setLastAttemptAt(LocalDateTime.now());
@@ -83,10 +96,12 @@ public class DeadLetterQueueController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Map<String, Object>> resolveDlqEntry(
             @PathVariable Long id,
-            @RequestParam(required = false) String notes
-    ) {
+            @RequestParam(required = false) String notes,
+            @AuthenticationPrincipal Object principal,
+            Authentication auth) {
         NotificationDeadLetter dlqEntry = dlqRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("DLQ record not found: " + id));
+        NotificationTenantSupport.verifySameCommunity(auth, principal, dlqEntry.getCommunityId(), "NotificationDeadLetter");
 
         dlqEntry.setResolved(true);
         dlqEntry.setResolvedAt(LocalDateTime.now());

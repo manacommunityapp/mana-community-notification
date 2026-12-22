@@ -7,9 +7,12 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.Map;
 import java.util.Optional;
 
@@ -22,6 +25,9 @@ public class DeliveryWebhookController {
 
     private final NotificationDeliveryLogRepository logRepo;
 
+    @Value("${notification.webhook.secret:}")
+    private String configuredWebhookSecret;
+
     public record WebhookStatusUpdate(
             String providerMessageId,
             String status, // DELIVERED, BOUNCED, FAILED
@@ -30,7 +36,14 @@ public class DeliveryWebhookController {
 
     @Operation(summary = "Ingest delivery status receipt from external messaging providers")
     @PostMapping("/status")
-    public ResponseEntity<Map<String, Object>> updateStatus(@RequestBody WebhookStatusUpdate update) {
+    public ResponseEntity<Map<String, Object>> updateStatus(
+            @RequestHeader(value = "X-Webhook-Secret", required = false) String webhookSecret,
+            @RequestHeader(value = "X-Webhook-Signature", required = false) String webhookSignature,
+            @RequestBody WebhookStatusUpdate update) {
+        if (!verifyWebhookCredentials(webhookSecret, webhookSignature)) {
+            log.warn("[Webhook Receiver] Rejected unauthorized delivery webhook request");
+            return ResponseEntity.status(403).body(Map.of("error", "Invalid webhook signature"));
+        }
         log.info("[Webhook Receiver] Received delivery status update for message '{}': {}",
                 update.providerMessageId(), update.status());
 
@@ -57,5 +70,18 @@ public class DeliveryWebhookController {
             log.error("Unknown status value in webhook: {}", update.status());
             return ResponseEntity.badRequest().body(Map.of("error", "Invalid status value: " + update.status()));
         }
+    }
+
+    private boolean verifyWebhookCredentials(String webhookSecret, String webhookSignature) {
+        if (configuredWebhookSecret == null || configuredWebhookSecret.isBlank()) {
+            return true;
+        }
+        String candidate = (webhookSecret != null && !webhookSecret.isBlank()) ? webhookSecret : webhookSignature;
+        if (candidate == null || candidate.isBlank()) {
+            return false;
+        }
+        return MessageDigest.isEqual(
+                configuredWebhookSecret.getBytes(StandardCharsets.UTF_8),
+                candidate.getBytes(StandardCharsets.UTF_8));
     }
 }

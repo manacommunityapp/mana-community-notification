@@ -16,7 +16,7 @@ import java.util.Map;
  */
 @RestController("internalSmsController")
 @RequestMapping("/api/v1/internal/notifications/sms")
-@PreAuthorize("hasAuthority('SUPER_ADMIN')")
+@PreAuthorize("hasAnyRole('SUPER_ADMIN','INTERNAL_SERVICE')")
 @RequiredArgsConstructor
 public class InternalSmsController {
 

@@ -4,8 +4,7 @@ import com.manacommunity.notification.dto.NotificationDtos.*;
 
 import com.manacommunity.notification.dto.NotificationDtos.NotificationPreferenceDto;
 import com.manacommunity.notification.dto.NotificationDtos.NotificationPreferenceUpdateRequest;
-import com.manacommunity.common.user.model.AppUser;
-import com.manacommunity.common.user.security.UserPrincipal;
+import com.manacommunity.notification.security.NotificationTenantSupport;
 import com.manacommunity.notification.service.LoggedInUserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -24,16 +23,16 @@ public class NotificationPreferenceMeController {
 
     @GetMapping
     public ResponseEntity<List<NotificationPreferenceDto>> getMyPreferences(
-            @AuthenticationPrincipal UserPrincipal principal) {
-        AppUser user = loggedInUserService.resolve(principal);
-        return ResponseEntity.ok(preferenceService.getPreferencesForUser(user.getId()));
+            @AuthenticationPrincipal Object principal) {
+        Long userId = NotificationTenantSupport.resolveUserId(principal);
+        return ResponseEntity.ok(preferenceService.getPreferencesForUser(userId));
     }
 
     @PutMapping
     public ResponseEntity<NotificationPreferenceDto> updateMyPreference(
             @RequestBody NotificationPreferenceUpdateRequest request,
-            @AuthenticationPrincipal UserPrincipal principal) {
-        AppUser user = loggedInUserService.resolve(principal);
-        return ResponseEntity.ok(preferenceService.updatePreference(user.getId(), request));
+            @AuthenticationPrincipal Object principal) {
+        Long userId = NotificationTenantSupport.resolveUserId(principal);
+        return ResponseEntity.ok(preferenceService.updatePreference(userId, request));
     }
 }

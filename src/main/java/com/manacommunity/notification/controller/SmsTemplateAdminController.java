@@ -5,7 +5,7 @@ import com.manacommunity.notification.dto.SmsTemplateRequest;
 import com.manacommunity.notification.domain.entity.SmsTemplate;
 import com.manacommunity.notification.domain.enums.TemplateStatus;
 import com.manacommunity.notification.domain.repository.SmsTemplateRepository;
-import com.manacommunity.common.user.security.UserPrincipal;
+import com.manacommunity.notification.security.NotificationTenantSupport;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -19,7 +19,7 @@ import java.util.List;
 
 @RestController("smsTemplateAdminController")
 @RequestMapping("/api/v1/admin/sms/templates")
-@PreAuthorize("hasAuthority('View Admin')")
+@PreAuthorize("hasAnyRole('SUPER_ADMIN','ADMIN','COMMUNITY_ADMIN') or hasAuthority('View Admin')")
 @RequiredArgsConstructor
 public class SmsTemplateAdminController {
 
@@ -64,10 +64,10 @@ public class SmsTemplateAdminController {
 
     @PostMapping("/{id}/approve")
     public ResponseEntity<SmsTemplate> approve(@PathVariable Long id,
-                                                @AuthenticationPrincipal UserPrincipal principal) {
+                                                @AuthenticationPrincipal Object principal) {
         SmsTemplate template = findOrThrow(id);
         template.setStatus(TemplateStatus.APPROVED);
-        template.setApprovedBy(principal.getUsername());
+        template.setApprovedBy(NotificationTenantSupport.resolveDisplayIdentity(principal));
         template.setApprovedAt(LocalDateTime.now());
         return ResponseEntity.ok(templateRepository.save(template));
     }

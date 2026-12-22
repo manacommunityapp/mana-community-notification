@@ -21,7 +21,7 @@ import java.time.LocalDate;
 
 @RestController("smsAdminController")
 @RequestMapping("/api/v1/admin/sms")
-@PreAuthorize("hasAuthority('View Admin')")
+@PreAuthorize("hasAnyRole('SUPER_ADMIN','ADMIN','COMMUNITY_ADMIN') or hasAuthority('View Admin')")
 @RequiredArgsConstructor
 public class SmsAdminController {
 

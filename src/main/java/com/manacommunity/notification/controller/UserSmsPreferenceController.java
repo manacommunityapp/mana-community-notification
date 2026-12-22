@@ -3,9 +3,8 @@ package com.manacommunity.notification.controller;
 import com.manacommunity.notification.dto.UserSmsPreferenceRequest;
 import com.manacommunity.notification.domain.entity.UserSmsPreference;
 import com.manacommunity.notification.domain.repository.UserSmsPreferenceRepository;
-import com.manacommunity.common.user.security.UserPrincipal;
+import com.manacommunity.notification.security.NotificationTenantSupport;
 import com.manacommunity.notification.service.LoggedInUserService;
-import com.manacommunity.common.user.model.AppUser;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -24,20 +23,20 @@ public class UserSmsPreferenceController {
 
     @GetMapping
     public ResponseEntity<List<UserSmsPreference>> getPreferences(
-            @AuthenticationPrincipal UserPrincipal principal) {
-        AppUser user = loggedInUserService.resolve(principal);
-        return ResponseEntity.ok(preferenceRepository.findByUserId(user.getId()));
+            @AuthenticationPrincipal Object principal) {
+        Long userId = NotificationTenantSupport.resolveUserId(principal);
+        return ResponseEntity.ok(preferenceRepository.findByUserId(userId));
     }
 
     @PutMapping
     public ResponseEntity<UserSmsPreference> upsertPreference(
-            @AuthenticationPrincipal UserPrincipal principal,
+            @AuthenticationPrincipal Object principal,
             @Valid @RequestBody UserSmsPreferenceRequest request) {
-        AppUser user = loggedInUserService.resolve(principal);
+        Long userId = NotificationTenantSupport.resolveUserId(principal);
         UserSmsPreference pref = preferenceRepository
-                .findByUserIdAndNotificationType(user.getId(), request.getNotificationType())
+                .findByUserIdAndNotificationType(userId, request.getNotificationType())
                 .orElseGet(() -> UserSmsPreference.builder()
-                        .userId(user.getId())
+                        .userId(userId)
                         .notificationType(request.getNotificationType())
                         .build());
         pref.setSmsEnabled(request.isSmsEnabled());
