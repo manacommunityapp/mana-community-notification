@@ -23,18 +23,23 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
  *   <li>Delivery audit trail logging & scheduled auto-cleanup</li>
  * </ul>
  */
-@SpringBootApplication
+@SpringBootApplication(scanBasePackages = {
+        "com.manacommunity.notification",
+        "com.manacommunity.api"
+})
 @EnableCaching
 @EnableAsync
 @EnableScheduling
 @ConfigurationPropertiesScan
 @EntityScan(basePackages = {
         "com.manacommunity.notification",
+        "com.manacommunity.api",
         "com.manacommunity.common.model",
         "com.manacommunity.common.user.model"
 })
 @EnableJpaRepositories(basePackages = {
         "com.manacommunity.notification",
+        "com.manacommunity.api",
         "com.manacommunity.common.repository",
         "com.manacommunity.common.user.repository"
 })
